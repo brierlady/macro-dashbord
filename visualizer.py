@@ -273,14 +273,20 @@ def _add_regime_labels(fig: go.Figure, df: pd.DataFrame, row: int = 2):
         )
 
 
-def build_indicator_charts(df: pd.DataFrame) -> go.Figure:
+def build_indicator_charts(df: pd.DataFrame, kospi_series: pd.Series = None) -> go.Figure:
     """
     4개 지표의 미니 라인 차트를 2x2 그리드로 생성합니다.
+    우하단은 S&P500 대신 KOSPI로 교체 (kospi_series가 제공된 경우).
     """
+    # 우하단: KOSPI가 있으면 KOSPI, 없으면 S&P500 fallback
+    has_kospi = kospi_series is not None and not kospi_series.empty
+
     cols = [("US10Y", "금리 (US10Y)", "#f87171"),
             ("DXY",   "달러 (DXY)",   "#fbbf24"),
             ("VIX",   "VIX",          "#c084fc"),
-            ("SPX",   "S&P 500",      "#60a5fa")]
+            ("KOSPI" if has_kospi else "SPX",
+             "KOSPI" if has_kospi else "S&P 500",
+             "#34d399")]
 
     fig = make_subplots(
         rows=2, cols=2,
@@ -292,11 +298,17 @@ def build_indicator_charts(df: pd.DataFrame) -> go.Figure:
     positions = [(1,1),(1,2),(2,1),(2,2)]
 
     for (name, label, color), (r, c) in zip(cols, positions):
-        if name not in df.columns:
+        # KOSPI는 별도 series 사용
+        if name == "KOSPI":
+            if kospi_series is None or kospi_series.empty:
+                continue
+            series = kospi_series
+        elif name not in df.columns:
             continue
+        else:
+            series = df[name]
 
-        series = df[name]
-        ma     = series.rolling(4).mean()
+        ma = series.rolling(4).mean()
 
         # 실제 값
         fig.add_trace(
